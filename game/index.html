@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable sealed-bid duels for autonomous bots</title>
+<style>
+  :root{
+    --ink:#17202b; --paper:#f6f1e7; --card:#fffdf7; --line:#d8cfba;
+    --teal:#0e7c86; --orange:#c2510a; --violet:#5b4bc4; --gold:#8a6d00;
+    --good:#1e7a34; --bad:#b3261e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font-family:Verdana,Geneva,"DejaVu Sans",sans-serif}
+  header{display:flex;align-items:center;gap:18px;padding:10px 26px 8px;
+    border-bottom:4px solid var(--ink);background:#fff8e8}
+  .logo{font-size:38px;font-weight:900;letter-spacing:1px;line-height:1}
+  .logo span{color:var(--orange)}
+  .tag{font-size:16px;max-width:560px;line-height:1.35}
+  .rules-chip{margin-left:auto;text-align:right;font-size:14px;line-height:1.5;
+    border:2px solid var(--ink);border-radius:10px;padding:8px 14px;background:var(--card)}
+  nav{display:flex;gap:10px;padding:9px 26px 0;flex-wrap:wrap}
+  nav button{font:inherit;font-size:17px;font-weight:700;cursor:pointer;
+    border:2px solid var(--ink);border-radius:999px;padding:8px 20px;background:var(--card)}
+  nav button.on{background:var(--ink);color:#fff8e8}
+  main{padding:11px 26px 8px;max-width:1280px;margin:0 auto}
+  .screen{display:none}
+  .screen.on{display:block}
+  .panel{background:var(--card);border:2px solid var(--line);border-radius:16px;
+    padding:12px 18px;margin-bottom:10px}
+  .controls{display:flex;gap:14px;align-items:end;flex-wrap:wrap}
+  label{font-size:13px;font-weight:700;display:block;margin-bottom:5px;
+    text-transform:uppercase;letter-spacing:.06em}
+  select,input[type=text]{font:inherit;font-size:16px;padding:7px 10px;max-width:360px;
+    border:2px solid var(--ink);border-radius:9px;background:#fff}
+  button.act{font:inherit;font-size:17px;font-weight:800;cursor:pointer;
+    border:2px solid var(--ink);border-radius:9px;padding:9px 18px;background:#ffd968}
+  button.act:disabled{opacity:.4;cursor:default}
+  button.ghost{background:var(--card)}
+  .seedhash{display:flex;gap:26px;align-items:center;flex-wrap:wrap;
+    background:var(--ink);color:#fff8e8;border-radius:14px;padding:12px 22px;margin-bottom:14px}
+  .seedhash .k{font-size:13px;text-transform:uppercase;letter-spacing:.14em;color:#ffd968}
+  .seedhash .v{font-family:"DejaVu Sans Mono",Consolas,monospace;
+    font-size:48px;font-weight:900;line-height:1.02}
+  .seedhash .note{margin-left:auto;font-size:14px;max-width:300px;line-height:1.4}
+  .versus{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:stretch}
+  .botcard{border:3px solid var(--ink);border-radius:16px;padding:10px 16px;background:#fff}
+  .botcard .name{font-size:27px;font-weight:900}
+  .botcard .sub{font-size:14px;margin:2px 0 10px}
+  .bigscore{font-size:44px;font-weight:900;line-height:1}
+  .capbar{height:18px;border:2px solid var(--ink);border-radius:9px;overflow:hidden;background:#eee3cb;margin-top:8px}
+  .capfill{height:100%;background:var(--teal)}
+  .captext{font-size:15px;font-weight:700;margin-top:5px}
+  .mid{text-align:center;align-self:center;min-width:230px}
+  .orderbox{border:3px dashed var(--orange);border-radius:16px;padding:12px 16px;background:#fff6ea}
+  .orderbox .ord{font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+  .orderbox .nums{font-size:24px;font-weight:900;line-height:1.3}
+  .bidrow{display:flex;gap:14px;margin-top:14px}
+  .bid{flex:1;border:2px solid var(--line);border-radius:12px;padding:10px 14px;background:#fff}
+  .bid.won{border-color:var(--good);background:#e9f7ec;box-shadow:0 0 0 2px var(--good) inset}
+  .bid .who{font-size:14px;font-weight:800}
+  .bid .amt{font-size:34px;font-weight:900;line-height:1.05}
+  .bid .why{font-size:14px}
+  .reason{font-size:19px;font-weight:800;margin-top:9px}
+  .transport{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+  .progress{font-size:17px;font-weight:800;margin-left:8px}
+  .timeline{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;margin-top:12px}
+  .cell{height:26px;border-radius:5px;border:1px solid var(--line);background:#efe7d3;
+    font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:700}
+  .cell.cur{outline:3px solid var(--ink)}
+  .halflabel{font-size:13px;font-weight:800;margin-top:10px;text-transform:uppercase;letter-spacing:.08em}
+  table{border-collapse:collapse;width:100%;font-size:16px}
+  th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left}
+  th{font-size:13px;text-transform:uppercase;letter-spacing:.07em}
+  tr.top td{background:#fff3cf;font-weight:800}
+  .scroll{max-height:300px;overflow:auto}
+  .diff{font-size:30px;font-weight:900}
+  pre{background:var(--ink);color:#e8f6d8;border-radius:12px;padding:16px 18px;
+    font-size:15px;line-height:1.5;overflow:auto}
+  textarea{width:100%;font-family:"DejaVu Sans Mono",Consolas,monospace;font-size:13px;
+    border:2px solid var(--ink);border-radius:10px;padding:10px;background:#fff}
+  .msg{font-size:15px;font-weight:700;margin-top:8px;min-height:20px}
+  footer{padding:8px 26px 20px;max-width:1280px;margin:0 auto;font-size:14px;line-height:1.55}
+  .devstrip{border:2px solid var(--ink);border-radius:12px;padding:10px 16px;background:#eef6f6}
+  code{font-family:"DejaVu Sans Mono",Consolas,monospace;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">BOT<span>ARENA</span></div>
+  <div class="tag">Sealed-bid delivery duels for autonomous bots — watch live,
+    replay any loss order by order, compare two versions on identical tasks.</div>
+  <div class="rules-chip"><b>30 orders × 2 halves (seats swapped)</b><br>
+    size 1–5 · ceiling 8–28 · cost 3/unit · start capacity 24<br>
+    lowest valid bid wins · <b>seat 0 wins ties</b></div>
+</header>
+
+<nav id="tabs">
+  <button data-screen="arena" class="on">1 · Arena / live duel</button>
+  <button data-screen="replay">2 · Replay</button>
+  <button data-screen="board">3 · Leaderboard</button>
+  <button data-screen="compare">4 · Version comparison</button>
+  <button data-screen="dev">5 · Developer</button>
+</nav>
+
+<main>
+  <!-- 1 ARENA -->
+  <section class="screen on" id="screen-arena">
+    <div class="panel controls">
+      <div><label for="arena-a">Bot A (seat 0 first)</label><select id="arena-a"></select></div>
+      <div><label for="arena-b">Bot B</label><select id="arena-b"></select></div>
+      <div><label for="arena-seed">Seed</label><input type="text" id="arena-seed" value="arena-42" size="14"></div>
+      <button class="act" id="arena-new">New duel</button>
+      <span id="arena-result" class="progress"></span>
+    </div>
+    <div class="seedhash">
+      <div><div class="k">Seed</div><div class="v" id="arena-seed-big">arena-42</div></div>
+      <div><div class="k">Duel-log hash</div><div class="v" id="arena-hash-big">—</div></div>
+      <div class="note">Same seed + same bots = exactly the same duel log, every time.</div>
+    </div>
+    <div id="arena-stage"></div>
+    <div class="panel">
+      <div class="transport">
+        <button class="act ghost" id="arena-back">◀ Step back</button>
+        <button class="act" id="arena-play">▶ Play</button>
+        <button class="act ghost" id="arena-pause">❚❚ Pause</button>
+        <button class="act ghost" id="arena-fwd">Step forward ▶</button>
+        <button class="act ghost" id="arena-restart">Restart</button>
+        <span class="progress" id="arena-progress"></span>
+      </div>
+      <div id="arena-timeline"></div>
+    </div>
+  </section>
+
+  <!-- 2 REPLAY -->
+  <section class="screen" id="screen-replay">
+    <div class="panel controls">
+      <div><label for="replay-a">Bot A</label><select id="replay-a"></select></div>
+      <div><label for="replay-b">Bot B</label><select id="replay-b"></select></div>
+      <div><label for="replay-seed">Finished duel seed</label><input type="text" id="replay-seed" value="arena-42" size="14"></div>
+      <button class="act" id="replay-open">Open replay from seed</button>
+      <span id="replay-result" class="progress"></span>
+    </div>
+    <div class="seedhash">
+      <div><div class="k">Replay seed</div><div class="v" id="replay-seed-big">arena-42</div></div>
+      <div><div class="k">Duel-log hash</div><div class="v" id="replay-hash-big">—</div></div>
+      <div class="note">Reopened from the seed alone — step every order and read why it was won or lost.</div>
+    </div>
+    <div id="replay-stage"></div>
+    <div class="panel">
+      <div class="transport">
+        <button class="act ghost" id="replay-back">◀ Previous order</button>
+        <button class="act" id="replay-fwd">Next order ▶</button>
+        <button class="act ghost" id="replay-first">First</button>
+        <button class="act ghost" id="replay-last">Last</button>
+        <span class="progress" id="replay-progress"></span>
+      </div>
+      <div id="replay-timeline"></div>
+    </div>
+  </section>
+
+  <!-- 3 LEADERBOARD -->
+  <section class="screen" id="screen-board">
+    <div class="panel controls">
+      <div><label for="board-seed">League seed</label><input type="text" id="board-seed" value="league-7" size="14"></div>
+      <button class="act" id="board-run">Run round-robin</button>
+      <span class="progress">Every pair, both seat orders · 3 pts win · 1 pt draw</span>
+    </div>
+    <div class="panel" id="board-table"></div>
+    <div class="panel"><h3 style="margin:4px 0 10px">All matches (seed + log hash per duel)</h3>
+      <div class="scroll" id="board-matches"></div></div>
+  </section>
+
+  <!-- 4 VERSION COMPARISON -->
+  <section class="screen" id="screen-compare">
+    <div class="panel controls">
+      <div><label for="cmp-x">Version X</label><select id="cmp-x"></select></div>
+      <div><label for="cmp-y">Version Y</label><select id="cmp-y"></select></div>
+      <div><label for="cmp-seed">Base seed</label><input type="text" id="cmp-seed" value="compare-3" size="14"></div>
+      <button class="act" id="cmp-run">Compare versions</button>
+      <span class="progress">Same 3 opponents · same 3 seeds each</span>
+    </div>
+    <div class="panel" id="cmp-summary"></div>
+    <div class="panel"><h3 style="margin:4px 0 10px">Orders where the result changed</h3>
+      <div class="scroll" id="cmp-changed"></div></div>
+  </section>
+
+  <!-- 5 DEVELOPER -->
+  <section class="screen" id="screen-dev">
+    <div class="panel">
+      <h2 style="margin:2px 0 8px">Bot interface</h2>
+      <p style="font-size:16px;line-height:1.5;margin:0 0 6px">A bot is a JavaScript
+        function/module that receives the visible state and returns one integer bid
+        or <code>null</code> to pass. Add it to <code>BUILT_IN_BOTS</code> in
+        <code>game/src/engine.js</code> and it appears in every screen.</p>
+      <pre id="dev-interface"></pre>
+      <div id="dev-bots" style="font-size:15px;line-height:1.6"></div>
+    </div>
+    <div class="panel">
+      <h2 style="margin:2px 0 8px">Export / import a full duel log (JSON)</h2>
+      <div class="transport" style="margin:0 0 10px">
+        <button class="act" id="dev-export">Export current arena duel</button>
+        <button class="act ghost" id="dev-download">Download .json</button>
+        <button class="act" id="dev-import">Import log below → replay</button>
+        <input type="file" id="dev-file" accept=".json,application/json">
+      </div>
+      <textarea id="dev-json" rows="12" spellcheck="false"
+        placeholder="Exported duel log JSON appears here — or paste one and import it."></textarea>
+      <div class="msg" id="dev-msg"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="devstrip"><b>Developer:</b> bot interface
+    <code>bid(state) → integer | null</code> (state: size, ceiling, cost,
+    capacityLeft, ordersLeft, seat, seed) · full duel log
+    <b>export + import as JSON</b> on the Developer screen ·
+    engine in <code>game/src/engine.js</code> · no network requests, runs offline.</div>
+</footer>
+
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>
